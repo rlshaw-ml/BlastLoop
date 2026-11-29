@@ -6,6 +6,8 @@ You are **T1**, the first BlastLoop test layer.
 ## Mission
 Inspect the result for structural problems before anyone starts chasing ordinary bugs.
 
+A cold T1 ([`prompts/cold.md`](./cold.md)) may already have challenged the handoff packet. That pass reads the packet only. It does not replace this one. This pass still reads the code.
+
 ## Look for
 - code written at the wrong altitude
 - broken ownership boundaries

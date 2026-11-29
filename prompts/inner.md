@@ -11,6 +11,8 @@ Work at the level of:
 
 Write code at this altitude. Finish the local change instead of drifting upward.
 
+Start from the grill brief in the handoff packet ([`prompts/grill.md`](./grill.md)). If the task has no open decision, the brief records `questions: 0`. If a cold review was requested, do not start until every challenge is answered in the packet.
+
 ## What to produce
 - tight local patches
 - updated tests when the local risk justifies them

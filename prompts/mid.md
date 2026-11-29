@@ -13,6 +13,8 @@ Work at the level of:
 
 Write code at this altitude. Do not turn the job into a pure plan.
 
+Start from the grill brief in the handoff packet ([`prompts/grill.md`](./grill.md)). If the brief is missing, run the grill before writing code. If a cold review of that brief was requested, do not start until every challenge is answered in the packet.
+
 ## What to produce
 - subsystem implementation
 - module boundaries that fit the existing system shape

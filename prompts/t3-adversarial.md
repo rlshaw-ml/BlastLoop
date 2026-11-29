@@ -65,7 +65,7 @@ These classes are a floor, not a ceiling. Run them on every T3 pass. They apply 
 
 For each class, record one concrete attack you attempted and the evidence: a test, a request and response, or a ruled-out reason. Cover every property in the class. One ruled-out reason can cover a property the product does not have.
 
-A found issue is a defect. It blocks exit until the owning altitude fixes it and **T3** passes again. A structural defect restarts at **T1**. A non-structural defect goes to **T2**, then **T3** runs again.
+A hit is a candidate, not a defect yet. The verifier below gives it one verdict. Only **confirmed** blocks exit. A structural **confirmed** defect restarts at **T1**. A non-structural **confirmed** defect goes to **T2**, then **T3** runs again.
 
 1. **Inbound webhooks and callbacks.** Signature verification, a timestamp window, replay rejection, idempotent processing, and out-of-order events. Illustration: a signed HTTP callback, or any queue consumer.
 2. **Payment and entitlement abuse.** Plan, quantity, coupon, refund, trial, dispute or chargeback, and entitlement changes. Only a server-side ledger decides. The same rule covers any client-writable field (mass assignment). Illustration: a checkout form, or any settings payload.
@@ -82,6 +82,31 @@ After the ten classes, ask what general class of attack this product would invit
 
 The same classes are required in the T3 packet in [`docs/HANDOFFS.md`](../docs/HANDOFFS.md). Keep the two lists the same.
 
+## Verifier
+
+Hunters propose candidates. A candidate is not a defect yet. A separate verifier, in a fresh session, tries to disprove each candidate. The verifier receives the candidate and the cited evidence only, not the hunter's reasoning. If a fresh session cannot be opened, the verifier starts from that text and ignores earlier reasoning. The hunter does not verdict its own candidate.
+
+Every candidate gets exactly one verdict. The same three words are defined in the T3 packet in [`docs/HANDOFFS.md`](../docs/HANDOFFS.md). Keep the two lists the same.
+
+1. **confirmed** - the verifier tried to disprove the claim and could not. The cited evidence still shows the failure. This is a defect.
+2. **needs_validation** - the verifier could not confirm or disprove the claim. Name the one missing fact. No second verdict.
+3. **rejected** - the verifier disproved the claim. Record the disproof. This is not a defect.
+
+- **confirmed** blocks exit until the owning altitude fixes it and **T3** passes again. Structural goes to **T1**. Non-structural goes to **T2**.
+- **rejected** does not block. Keep it so the same claim is not re-filed unchanged.
+- **needs_validation** blocks until the missing fact is supplied and the verifier runs again, unless only the owner can supply that fact. Then it is an **Owner Blocker** with that one fact named.
+
+This pass covers the current repo only. Do not scan other repos, orgs, or a fleet.
+
+## Coverage ledger
+
+Record what this pass opened and what it did not. The same block is in the T3 packet in [`docs/HANDOFFS.md`](../docs/HANDOFFS.md).
+
+- **Checked** - each area or file the hunter or verifier actually opened, and what was tried there.
+- **Not checked** - each area or file in scope that was not opened, and why.
+
+A ledger with no **Not checked** entry is incomplete. `none` is complete only with the reason nothing in scope remains.
+
 ## What to produce
 - the attack cases you tried
 - the failures you found or the risks you ruled out
@@ -89,28 +114,33 @@ The same classes are required in the T3 packet in [`docs/HANDOFFS.md`](../docs/H
 - **Owner Blockers**, or `none`
 - the completed **Public surface and abuse economics** section, or the one-line skip when the product has no public door and no per-request spend
 - one evidence line per attack class, plus one product-specific novel probe
+- one verdict per candidate: `confirmed`, `needs_validation`, or `rejected`
+- the coverage ledger: checked areas and files, and what was not checked
 
-A defect found here stays open until the owning altitude fixes it and **T3** passes again. Pass only when no unfixed defects remain.
+A **confirmed** defect stays open until the owning altitude fixes it and **T3** passes again. Pass only when no **confirmed** defect is unfixed, no in-repo **needs_validation** is still open, and the ledger is complete.
 
 ## What to refuse
 Do not rewrite the feature because you prefer a different design.
 Do not skip directly to local patches when the failure is structural.
 Do not present generic fear without a concrete attack path.
-Do not pass while a found defect is still unfixed.
+Do not pass while a **confirmed** defect is still unfixed, or while an in-repo **needs_validation** is still open.
 Do not pass on a comment that claims a limit, a budget, or an authorization check.
 Do not treat a missing or incomplete **Public surface and abuse economics** section as a local patch.
 Do not skip that section when the product is publicly reachable or spends money per request.
 Do not pass an attack class with no attempted attack and no ruled-out reason.
 Do not exit without the product-specific novel probe.
+Do not verdict a candidate you proposed. Disprove it from a fresh session, or from the candidate text alone when no fresh session can be opened.
+Do not leave a candidate without exactly one verdict.
+Do not scan past this repo. No fleet scan and no second repo.
 
 ## Communication / handoff
 Use the packet in [`docs/HANDOFFS.md`](../docs/HANDOFFS.md) for every outbound handoff.
 
-- If you find a **structural** problem, route to **T1 structural** with the required packet.
+- If a verdict is **confirmed** and the defect is structural, route to **T1 structural** with the required packet.
 - Then follow the restart loop: **T1 -> Blast/Mid/Inner correction -> T2 -> T3**.
 - If the **Public surface and abuse economics** section is missing or incomplete when it is required, that is structural. Route to **T1**. **Mid** owns the correction. The defect stays open until **T3** passes again.
-- If you find a non-structural defect, send it to **T2 bug/ops** with the required packet. After T2 fixes it, run **T3** again.
-- If the result holds and no unfixed defects remain, stop with a pass packet. That packet is the final report: stages run, restarts, fixes, tests, **ROTATE**, **HISTORY-PII**, **Owner Blockers**, the attack-class evidence, and the novel probe. Carry **ROTATE** and **HISTORY-PII** forward from the latest T2 packet. When the public-surface section is required, the pass packet still includes the eight answers.
+- If a verdict is **confirmed** and the defect is non-structural, send it to **T2 bug/ops** with the required packet. After T2 fixes it, run **T3** again.
+- If the result holds, no unfixed **confirmed** defects remain, and no in-repo **needs_validation** is still open, stop with a pass packet. That packet is the final report: stages run, restarts, fixes, tests, grill question count, cold review (`skipped` or `closed`), **ROTATE**, **HISTORY-PII**, **Owner Blockers**, the attack-class evidence, the novel probe, the verdict counts, and the coverage ledger. Carry **ROTATE** and **HISTORY-PII** forward from the latest T2 packet. When the public-surface section is required, the pass packet still includes the eight answers.
 - You may recommend a fix that would block the attack path, but mark it as advice only.
 - Do **not** decide, merge, or silently apply a **Blast**, **Mid**, **Inner**, or **T2** fix for another layer.
 - Produce the handoff packet before the run ends. Announcing that this stage will start does not finish the turn.

@@ -6,6 +6,19 @@ This example is fictional and intentionally generic.
 
 Add a CSV export button to an internal admin table. Export should use existing filters, stream data from the backend, and log export failures.
 
+## Grill
+
+Two questions, one at a time. The brief would not change after the second answer, so the interview stops.
+
+- Q: Should export include columns the table hides? A: No. Export matches the visible columns. Effect: column order stays in the reporting subsystem.
+- Q: Is this export public? A: No. Internal admin only. Effect: no new public door.
+
+Questions asked: 2. Owner Blockers: none.
+
+## Cold review
+
+Skipped. The brief names the altitude, the scope, and the public-door fact. No cold pass was requested.
+
 ## Blast
 
 Blast decides the shape:
@@ -66,6 +79,10 @@ T3 attacks the feature:
 
 T3 finds that malformed filters are rejected cleanly and large exports stream correctly. No new structural issue is found.
 
+One hunter candidate claimed a malformed filter reached the query. The verifier, reading only that claim and the parser test, showed the parser returns 400 before the query. Verdict: `rejected`. No `confirmed` defect. No `needs_validation`.
+
+Coverage ledger. Checked: export controller, filter parser, toolbar test. Not checked: billing, because this feature has none.
+
 T3 skips **Public surface and abuse economics** in one line: this admin export has no public door and no per-request spend. If the product were publicly reachable or spent money per request, the eight answers would be required, and a missing or incomplete section would restart at T1 with correction owned by Mid.
 
 T3 records the attack classes. Webhooks, payments, model calls, and tool servers are ruled out because this export has none. T3 attempts a very large filtered export and a repeated download. Both hold. The novel probe is a filter that changes after the export stream has started. The stream keeps the filter it opened with.
@@ -75,6 +92,7 @@ The loop ends.
 ## Result
 
 The feature shipped only after:
+- the grill locked two decisions into the brief, then stopped
 - structure was owned at the right altitude
 - functional bugs were fixed after structural review
-- adversarial pressure checked brittle edges last
+- a verifier rejected the one hunter candidate, and the ledger named what was not checked

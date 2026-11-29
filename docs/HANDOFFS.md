@@ -38,6 +38,44 @@ Every handoff must include:
 
 If a stage is passing work instead of reporting a failure, say so directly. For a clean pass, write "none found" under "what broke." When **Public surface and abuse economics** is required, "none found" does not replace that section. The eight answers still sit in the T3 packet.
 
+## Brief packet (grill)
+
+The grill in [`prompts/grill.md`](../prompts/grill.md) writes this packet before Blast, Mid, or Inner starts. One question at a time. At most 10. Stop when the next question would not change the brief. `questions: 0` is valid when the task has no open decision.
+
+Use the eight fields above, then the brief block:
+
+```
+Questions asked: <0 to 10>
+Decisions:
+- Q: <one decision>
+  A: <the answer>
+  Effect: <what this changes in the brief>
+Out of scope:
+Assumptions:
+```
+
+**UX / DX / AX effect** and **State inventory** are required. A decision that would push any side down is not locked. Ask for a different decision.
+
+The suggested next owner is the altitude named in the brief. If a cold review was requested, the next owner is the cold review, and the build altitude waits.
+
+## Cold review packet
+
+The cold review in [`prompts/cold.md`](../prompts/cold.md) is optional. One pass per seat: the brief before Blast, or the build handoff as a cold T1. Input is the packet only.
+
+```
+Seat: before Blast | cold T1
+Input: packet only
+Challenges:
+- Line: <packet line>
+  Kind: unanswered | contradiction | silent assumption
+  Structural: yes | no
+  Challenge: <one sentence>
+Answers:
+- Revise: <new line> | Decline: <reason a later reader can check>
+```
+
+Unanswered challenges block the next stage. The reviewer does not edit the packet. A cold T1 does not replace the code-reading T1.
+
 ## T3 packet: Public surface and abuse economics
 
 On every T3 pass, the handoff includes a completed **Public surface and abuse economics** section, in addition to the packet above, when the product is publicly reachable or spends money per request. Per-request spend includes a paid API, a model call, email, SMS, or any other metered call. The same section is defined in [`prompts/t3-adversarial.md`](../prompts/t3-adversarial.md). Keep the two lists the same.
@@ -67,7 +105,7 @@ Every T3 packet records the attack classes below. The same classes are defined i
 
 For each class, record one concrete attack you attempted and the evidence: a test, a request and response, or a ruled-out reason. Cover every property in the class. One ruled-out reason can cover a property the product does not have.
 
-A found issue is a defect. It blocks exit until the owning altitude fixes it and **T3** passes again.
+A hit is a candidate, not a defect yet. The verifier gives it one verdict. Only **confirmed** blocks exit until the owning altitude fixes it and **T3** passes again.
 
 1. **Inbound webhooks and callbacks** - signature verification, a timestamp window, replay rejection, idempotent processing, and out-of-order events.
 2. **Payment and entitlement abuse** - plan, quantity, coupon, refund, trial, dispute or chargeback, and entitlement changes. Only a server-side ledger decides. The same rule covers any client-writable field (mass assignment).
@@ -81,6 +119,42 @@ A found issue is a defect. It blocks exit until the owning altitude fixes it and
 10. **Concurrency and recovery** - races and time-of-check to time-of-use on any balance, quota, or state transition. Idempotency keys on retries. Rollback and recovery paths.
 
 These classes are a floor, not a ceiling. Ask what general class of attack this product would invite that is not listed. Record at least one product-specific novel probe, with the same evidence rule.
+
+## T3 packet: verdicts and coverage ledger
+
+Hunters propose candidates. A candidate is not a defect yet. A separate verifier, in a fresh session, tries to disprove each candidate. The verifier receives the candidate and the cited evidence only, not the hunter's reasoning. If a fresh session cannot be opened, the verifier starts from that text and ignores earlier reasoning. The hunter does not verdict its own candidate.
+
+Every candidate gets exactly one verdict. The same three words are defined in [`prompts/t3-adversarial.md`](../prompts/t3-adversarial.md). Keep the two lists the same.
+
+1. **confirmed** - the verifier tried to disprove the claim and could not. The cited evidence still shows the failure. This is a defect.
+2. **needs_validation** - the verifier could not confirm or disprove the claim. Name the one missing fact. No second verdict.
+3. **rejected** - the verifier disproved the claim. Record the disproof. This is not a defect.
+
+```
+Verdicts:
+- id: <short id>
+  claim: <one sentence>
+  hunter evidence: <file, test, or request>
+  verdict: confirmed | needs_validation | rejected
+  disproof attempt: <what the verifier tried>
+  missing fact: <one fact, or none>
+```
+
+- **confirmed** blocks exit until the owning altitude fixes it and **T3** passes again. Structural goes to **T1**. Non-structural goes to **T2**.
+- **rejected** does not block. Keep it so the same claim is not re-filed unchanged.
+- **needs_validation** blocks until the missing fact is supplied and the verifier runs again, unless only the owner can supply that fact. Then it is an **Owner Blocker** with that one fact named.
+
+This pass covers the current repo only. Do not scan other repos, orgs, or a fleet.
+
+```
+Coverage ledger:
+Checked:
+- <area or file>: <what was tried>
+Not checked:
+- <area or file>: <why> | none: <why nothing in scope remains>
+```
+
+A ledger with no **Not checked** entry is incomplete. `none` is complete only with the reason nothing in scope remains.
 
 ## T2 secrets addendum
 
@@ -100,33 +174,40 @@ Only **Owner Blockers** may remain when the loop ends.
 
 ## Loop exit
 
-The loop is complete only when **T3** passes with no unfixed defects. The final report lists:
+The loop is complete only when **T3** passes with no unfixed **confirmed** defects and no in-repo **needs_validation** still open. The final report lists:
 
 - stages run
 - restarts
 - fixes
 - tests
+- grill question count, and where the brief lives
+- cold review: `skipped` or `closed` (every challenge answered)
 - **ROTATE**, from the latest T2 packet
 - **HISTORY-PII**, from the latest T2 packet
 - **Owner Blockers**
 - attack-class evidence, one line per class
 - the product-specific novel probe
+- verdict counts: confirmed, needs_validation, rejected
+- coverage ledger: what was checked and what was not
 
 ## Anti-stall
 
-Each stage produces this packet before the run ends. Announcing that a stage will start does not finish the turn.
+Each stage produces this packet before the run ends. Announcing that a stage will start does not finish the turn. Asking the one next grill question, then waiting, does finish that grill turn. Writing the brief finishes the grill stage.
 
 ## Route map
 
-- **Blast, Mid, and Inner** can hand off among themselves when scope changes or new ownership becomes clear.
-- **Build work always goes to T1 first** before T2 or T3.
+- **Grill** runs before the brief. The brief names the build altitude. Grill does not write code.
+- **Cold review** is optional. Before Blast, it reads the brief only. As a cold T1, it reads the build handoff only and does not replace the code-reading T1.
+- **Blast, Mid, and Inner** can hand off among themselves when scope changes or new ownership becomes clear. They start from the brief. They wait while a requested cold review has an unanswered challenge.
+- **Build work always goes to T1 first** before T2 or T3. A cold T1, when used, comes before that code-reading T1.
 - **T1** either passes to **T2** or routes correction back to **Blast**, **Mid**, or **Inner**. After correction, **T1** runs again.
 - **T2** fixes the bug or ops issue directly, or escalates to **T1** when the issue is structural. Every T2 pass runs the secrets and privacy gate, including the canary self-test.
-- **T3** passes only when no unfixed defects remain. A structural issue goes to **T1** for restart. A non-structural defect goes to **T2**, then **T3** runs again.
+- **T3** passes only when no unfixed **confirmed** defects remain and no in-repo **needs_validation** is still open. A structural **confirmed** defect goes to **T1** for restart. A non-structural **confirmed** defect goes to **T2**, then **T3** runs again.
 - **T3 restart loop:** **T3 -> T1 -> Blast/Mid/Inner correction -> T2 -> T3**. When **Public surface and abuse economics** is missing or incomplete, the correction owner is **Mid**: **T3 -> T1 -> Mid -> T2 -> T3**.
 - When the system has accounts or tenants, **T3** checks that another account's resource returns **404** or **403** on read, export, rescan, cancel, and delete. **200**, **303**, and **409** on that path are defects.
 - On every T3 pass for a product that is publicly reachable or spends money per request, **T3** completes **Public surface and abuse economics**. A one-line skip is allowed only when the product has no public door and no per-request spend.
-- On every T3 pass, **T3** records the attack classes and one product-specific novel probe. Each class needs an attempted attack and evidence. A found issue is a defect and blocks exit.
+- On every T3 pass, **T3** records the attack classes and one product-specific novel probe. Each class needs an attempted attack and evidence. A found issue is a candidate until the verifier verdicts it. Only **confirmed** blocks exit.
+- On every T3 pass, hunters propose and a fresh verifier disproves. Each candidate has exactly one verdict. The packet includes the coverage ledger for this repo only.
 - **Never skip ownership.** If another altitude owns the decision, send the packet there instead of deciding for it.
 - **Do not merge or silently apply another layer's fix.** Recommenders can suggest; owners choose and implement.
 
@@ -148,3 +229,11 @@ Each stage produces this packet before the run ends. Announcing that a stage wil
 - **T2** or **Inner** locally patching a missing or incomplete **Public surface and abuse economics** section instead of restarting through **T1** to **Mid**
 - a T3 pass that skips an attack class, or that records a class with no attempted attack and no ruled-out reason
 - exiting without the product-specific novel probe
+- grilling in a batch, past a stable brief, or past 10 questions
+- a brief that omits the answers
+- a cold reviewer that reads the builder chat or edits the packet
+- treating a cold T1 as a substitute for the code-reading T1
+- a T3 candidate with no verdict, or with two verdicts
+- the hunter verdicting its own candidate
+- a coverage ledger that lists only what was checked
+- a fleet or multi-repo scan from T3
